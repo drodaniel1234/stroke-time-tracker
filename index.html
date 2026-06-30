@@ -1,0 +1,327 @@
+
+<!DOCTYPE html>
+<html lang="en" >
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multi Active Stroke Code Tracker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0; padding: 0;
+      display: flex;
+      height: 100vh;
+      background: #f9f9f9;
+    }
+    #sidebar {
+      width: 220px;
+      background: #2f4f4f;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      padding: 1rem 0;
+    }
+    #sidebar h2 {
+      text-align: center;
+      margin: 0 0 1rem 0;
+      font-weight: normal;
+      font-size: 1.3rem;
+    }
+    #codes-list {
+      flex-grow: 1;
+      overflow-y: auto;
+      padding: 0 0.5rem;
+    }
+    .code-item {
+      padding: 0.6rem 1rem;
+      border-radius: 6px;
+      margin: 0.3rem 0;
+      cursor: pointer;
+      background: #3a6565;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+    }
+    .code-item.active {
+      background: #4caf50;
+      font-weight: bold;
+    }
+    .code-item .delete-btn {
+      background: #ff4d4d;
+      border: none;
+      color: white;
+      padding: 0 6px;
+      border-radius: 3px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 0.9rem;
+      line-height: 1;
+      height: 20px;
+    }
+    #add-code-btn {
+      background: #4caf50;
+      border: none;
+      margin: 1rem auto;
+      width: 90%;
+      padding: 0.8rem 0;
+      font-size: 1.1rem;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    #main {
+      flex-grow: 1;
+      padding: 1.5rem 2rem;
+      overflow-y: auto;
+      background: white;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+    }
+    #main h2 {
+      margin-top: 0;
+    }
+    .timestamps {
+      margin: 1rem 0 1.5rem 0;
+      font-size: 1.1rem;
+    }
+    .timestamp-item {
+      margin: 0.5rem 0;
+    }
+    button.time-btn {
+      font-size: 1.15rem;
+      margin: 0.4rem 0;
+      padding: 0.9rem;
+      width: 100%;
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px solid #4caf50;
+      background: #e8f5e9;
+      color: #2e7d32;
+      font-weight: 600;
+      transition: background 0.3s ease;
+    }
+    button.time-btn:hover {
+      background: #c8e6c9;
+    }
+    label {
+      display: block;
+      margin-top: 1rem;
+      font-weight: 600;
+      font-size: 1rem;
+      color: #333;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 0.5rem;
+      font-size: 1rem;
+      margin-top: 0.3rem;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 70px;
+      resize: vertical;
+      padding: 0.5rem;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      margin-top: 0.3rem;
+      font-family: inherit;
+    }
+    #no-code-msg {
+      font-style: italic;
+      color: #666;
+      margin-top: 3rem;
+      text-align: center;
+      flex-grow: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <h2>Stroke Codes</h2>
+    <div id="codes-list">
+      <!-- Stroke code items here -->
+    </div>
+    <button id="add-code-btn">+ New Stroke Code</button>
+  </div>
+
+  <div id="main">
+    <h2 id="code-title">No Stroke Code Selected</h2>
+    <div id="no-code-msg">Add a stroke code to get started</div>
+
+    <div id="code-details" style="display:none;">
+      <label for="patient-initials">Patient Initials:</label>
+      <input type="text" id="patient-initials" placeholder="e.g. JD" />
+
+      <label for="patient-location">Patient Location:</label>
+      <input type="text" id="patient-location" placeholder="e.g. ICU Room 5" />
+
+      <div class="timestamps">
+        <div class="timestamp-item" id="paged-time">Time Paged: —</div>
+        <div class="timestamp-item" id="returned-time">Returned Page: —</div>
+        <div class="timestamp-item" id="ct-time">CT Reviewed: —</div>
+        <div class="timestamp-item" id="tnk-time">TNK Decision Time: —</div>
+        <div class="timestamp-item" id="transfer-time">Time To Transfer: —</div>
+      </div>
+
+      <button class="time-btn" id="paged-btn">Time Paged</button>
+      <button class="time-btn" id="returned-btn">Returned Page</button>
+      <button class="time-btn" id="ct-btn">CT Reviewed</button>
+      <button class="time-btn" id="tnk-btn">TNK Decision Time</button>
+      <button class="time-btn" id="transfer-btn">Time To Transfer</button>
+    </div>
+  </div>
+
+  <script>
+    let strokeCodes = [];
+    let selectedCodeId = null;
+
+    function formatTime(date) {
+      return date ? date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) : '—';
+    }
+
+    function saveCodesToLocalStorage() {
+      localStorage.setItem('strokeCodes', JSON.stringify(strokeCodes));
+    }
+
+    function loadCodesFromLocalStorage() {
+      const data = localStorage.getItem('strokeCodes');
+      if (data) {
+        strokeCodes = JSON.parse(data);
+      }
+    }
+
+    function createCodeItem(code) {
+      const div = document.createElement('div');
+      div.classList.add('code-item');
+      if (code.id === selectedCodeId) div.classList.add('active');
+      div.textContent = (code.patientInitials ? code.patientInitials : '[No Initials]') + ' - ' + (code.patientLocation ? code.patientLocation : '[No Location]');
+
+      // Delete button
+      const delBtn = document.createElement('button');
+      delBtn.textContent = '×';
+      delBtn.classList.add('delete-btn');
+      delBtn.title = 'Delete this stroke code';
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (confirm('Delete this stroke code?')) {
+          strokeCodes = strokeCodes.filter(c => c.id !== code.id);
+          if (selectedCodeId === code.id) selectedCodeId = null;
+          renderSidebar();
+          renderMain();
+          saveCodesToLocalStorage();
+        }
+      };
+      div.appendChild(delBtn);
+
+      div.onclick = () => {
+        selectedCodeId = code.id;
+        renderSidebar();
+        renderMain();
+      };
+
+      return div;
+    }
+
+    function renderSidebar() {
+      const listDiv = document.getElementById('codes-list');
+      listDiv.innerHTML = '';
+      if (strokeCodes.length === 0) {
+        const noCodesMsg = document.createElement('div');
+        noCodesMsg.style.padding = '1rem';
+        noCodesMsg.style.fontStyle = 'italic';
+        noCodesMsg.textContent = 'No stroke codes yet.';
+        listDiv.appendChild(noCodesMsg);
+        return;
+      }
+      strokeCodes.forEach(code => {
+        listDiv.appendChild(createCodeItem(code));
+      });
+    }
+
+    function getSelectedCode() {
+      return strokeCodes.find(c => c.id === selectedCodeId) || null;
+    }
+
+    function renderMain() {
+      const code = getSelectedCode();
+      const codeTitle = document.getElementById('code-title');
+      const codeDetails = document.getElementById('code-details');
+      const noCodeMsg = document.getElementById('no-code-msg');
+
+      if (!code) {
+        codeTitle.textContent = 'No Stroke Code Selected';
+        codeDetails.style.display = 'none';
+        noCodeMsg.style.display = 'flex';
+        return;
+      }
+
+      codeTitle.textContent = `Stroke Code - ${code.patientInitials || '[No Initials]'} @ ${code.patientLocation || '[No Location]'}`;
+      codeDetails.style.display = 'block';
+      noCodeMsg.style.display = 'none';
+
+      // Update fields
+      document.getElementById('patient-initials').value = code.patientInitials || '';
+      document.getElementById('patient-location').value = code.patientLocation || '';
+      document.getElementById('paged-time').textContent = 'Time Paged: ' + formatTime(code.times.paged);
+      document.getElementById('returned-time').textContent = 'Returned Page: ' + formatTime(code.times.returned);
+      document.getElementById('ct-time').textContent = 'CT Reviewed: ' + formatTime(code.times.ct);
+      document.getElementById('tnk-time').textContent = 'TNK Decision Time: ' + formatTime(code.times.tnk);
+      document.getElementById('transfer-time').textContent = 'Time To Transfer: ' + formatTime(code.times.transfer);
+    }
+
+    function updateSelectedCodeTimes(type) {
+      const code = getSelectedCode();
+      if (!code) return;
+      code.times[type] = new Date();
+      saveCodesToLocalStorage();
+      renderMain();
+    }
+
+    function updateSelectedCodeNotes(type, value) {
+      const code = getSelectedCode();
+      if (!code) return;
+      code[type] = value;
+      saveCodesToLocalStorage();
+      renderSidebar();
+      renderMain();
+    }
+
+    document.getElementById('add-code-btn').onclick = () => {
+      const newId = Date.now();
+      strokeCodes.push({
+        id: newId,
+        patientInitials: '',
+        patientLocation: '',
+        times: {paged:null, returned:null, ct:null, tnk:null, transfer:null}
+      });
+      selectedCodeId = newId;
+      saveCodesToLocalStorage();
+      renderSidebar();
+      renderMain();
+    };
+
+    document.getElementById('paged-btn').onclick = () => updateSelectedCodeTimes('paged');
+    document.getElementById('returned-btn').onclick = () => updateSelectedCodeTimes('returned');
+    document.getElementById('ct-btn').onclick = () => updateSelectedCodeTimes('ct');
+    document.getElementById('tnk-btn').onclick = () => updateSelectedCodeTimes('tnk');
+    document.getElementById('transfer-btn').onclick = () => updateSelectedCodeTimes('transfer');
+
+    document.getElementById('patient-initials').oninput = (e) => updateSelectedCodeNotes('patientInitials', e.target.value);
+    document.getElementById('patient-location').oninput = (e) => updateSelectedCodeNotes('patientLocation', e.target.value);
+
+    // Load data & initial render
+    loadCodesFromLocalStorage();
+    if(strokeCodes.length>0) selectedCodeId = strokeCodes[0].id;
+    renderSidebar();
+    renderMain();
+  </script>
+</body>
+</html>
