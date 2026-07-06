@@ -30,3 +30,6 @@ Currently, this tool functions as a standalone, secure scratchpad. The ultimate 
 3. **Quality Extraction:** Downstream tools, like the *Telestroke Quality Metric Extractor*, seamlessly pull those validated timestamps directly from the note for hospital reporting.
 
 This closed-loop system is designed to eliminate the retrospective charting burden, minimize cognitive load, and ensure high-fidelity data capture from the bedside to the administrative dashboard.
+
+## Disclaimer
+This repository contains experimental prototype code intended solely for research, demonstration, and educational purposes. It is not an FDA-cleared medical device, nor is it a substitute for independent clinical judgment. All final clinical determinations remain the strict responsibility of the treating physician. Do not use this software for direct patient care.
